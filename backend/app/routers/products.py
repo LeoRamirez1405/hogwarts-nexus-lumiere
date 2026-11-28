@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func, or_, select, update
 
-from ..cache import cache_get, cache_set
+from ..cache import cache_clear_prefix, cache_get, cache_set
 from ..database import get_db
 from ..models.product import Product
 from ..models.user import User
@@ -160,6 +160,7 @@ async def purchase_product(
     db.add(transaction)
     await db.commit()
     await db.refresh(product)
+    cache_clear_prefix("products:")
 
     # Notify admins of the marketplace purchase
     from ..models.user import User as UserModel
@@ -345,6 +346,7 @@ async def batch_purchase(
             )
     
     await db.commit()
+    cache_clear_prefix("products:")
     return BatchPurchaseResponse(
         success=True,
         purchased=purchased,

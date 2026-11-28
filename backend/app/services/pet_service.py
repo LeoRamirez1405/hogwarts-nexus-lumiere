@@ -1,4 +1,4 @@
-"""Pet lifecycle + sanctuary logic (aging, decay, leveling, sanctuary score).
+"""Pet lifecycle + sanctuary logic (decay, leveling, sanctuary score).
 
 Centralizes the pure-ish helpers the creatures routers used to duplicate across
 ``/my`` and ``/my-full-state`` so every endpoint applies the same rules.
@@ -16,10 +16,8 @@ from ..models.user_creature import UserCreature
 from .. import pet_progress
 from ..utils.magic_level import get_magic_level
 from .notification_templates import (
-    pet_aging_warning,
     pet_escape_warning,
     pet_escaped,
-    pet_farewell,
     pet_needs_attention,
 )
 from ..utils.dates import utcnow
@@ -59,29 +57,6 @@ async def check_requirements(db: AsyncSession, user: User, creature: Creature) -
                 status_code=403,
                 detail=f"Necesitas nivel de santuario {req_sanct} (tienes {sanct_lvl})",
             )
-
-
-async def process_aging(db: AsyncSession, uc: UserCreature) -> bool:
-    """Handle a pet's aging. Returns True if the pet was retired (removed).
-
-    Sends a one-time farewell heads-up near end of life, and retires the pet
-    with a farewell notification once its lifespan is exceeded. Does not commit.
-    """
-    name = uc.pet_name or (uc.creature.name if uc.creature else "Tu mascota")
-    if pet_progress.pet_is_expired(uc.adopted_at):
-        db.add(pet_farewell(uc.user_id, uc.creature_id, name))
-        # Apply death penalty to sanctuary score
-        if uc.creature:
-            penalty = pet_progress.death_penalty(uc.level, uc.creature.rarity)
-            user = await db.get(User, uc.user_id)
-            if user:
-                user.sanctuary_penalty = (user.sanctuary_penalty or 0) + penalty
-        await db.delete(uc)
-        return True
-    if not uc.farewell_warned and pet_progress.pet_needs_farewell_warning(uc.adopted_at):
-        db.add(pet_aging_warning(uc.user_id, uc.creature_id, name))
-        uc.farewell_warned = True
-    return False
 
 
 def settle_decay(uc: UserCreature) -> bool:
@@ -131,7 +106,7 @@ async def settle_escaped_pet(
     uc: UserCreature,
     owner: User,
 ) -> None:
-    """Apply the escape penalty + farewell notification for an escaped pet and
+    """Apply the escape penalty + escape notification for an escaped pet and
     remove it. Does not commit (the caller commits the whole batch)."""
     name = uc.pet_name or (uc.creature.name if uc.creature else "Tu mascota")
     # Apply escape penalty to sanctuary score
@@ -142,23 +117,19 @@ async def settle_escaped_pet(
     await db.delete(uc)
 
 
-async def apply_aging_and_decay(
+async def apply_decay_and_warnings(
     db: AsyncSession,
     uc: UserCreature,
     owner: User,
 ) -> bool:
-    """Run aging + decay for one pet. Returns True if the pet no longer exists
-    (retired or escaped) and was removed from the session.
+    """Run time decay for one pet. Returns True if the pet escaped and was
+    removed from the session.
 
     Creates the attention/escape-warning notifications when a pet *transitions*
     into a warning state (the flags in ``settle_decay`` would otherwise consume
     the transition silently and the background sweep would see them as already
     sent). Does not commit; the caller commits the batch.
     """
-    retired = await process_aging(db, uc)
-    if retired:
-        return True
-
     name = uc.pet_name or (uc.creature.name if uc.creature else "Tu mascota")
     attention_armed = uc.attention_warned
     escape_armed = uc.escaped_warned

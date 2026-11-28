@@ -8,26 +8,6 @@ from ..models.article_subscription import Notification
 from ..notifications_service import N
 
 
-def pet_farewell(user_id: str, creature_id: str, name: str) -> Notification:
-    return Notification(
-        user_id=user_id,
-        type=N.PET_FAREWELL,
-        title="Una despedida",
-        body=f"{name} ha vivido una larga y feliz vida en tu santuario, y hoy parte en paz. Gracias por cuidarla.",
-        related_id=creature_id,
-    )
-
-
-def pet_aging_warning(user_id: str, creature_id: str, name: str) -> Notification:
-    return Notification(
-        user_id=user_id,
-        type=N.PET_AGING,
-        title="Tu mascota esta muy ancianita",
-        body=f"{name} ya es muy mayor. Disfruta y cuida bien sus ultimos dias.",
-        related_id=creature_id,
-    )
-
-
 def pet_needs_attention(user_id: str, creature_id: str, name: str, reason: str) -> Notification:
     return Notification(
         user_id=user_id,

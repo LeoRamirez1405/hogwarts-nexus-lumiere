@@ -1,5 +1,5 @@
-"""My-creatures routes: list my pets (with aging/decay) and the consolidated
-full-state endpoint the pets page loads in one call."""
+"""My-creatures routes: list my pets (with time decay applied) and the
+consolidated full-state endpoint the pets page loads in one call."""
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
@@ -20,7 +20,7 @@ from ...schemas.creature import (
 from ...schemas.pagination import Page
 from ...utils.magic_level import get_magic_level
 from ...services.pet_service import (
-    apply_aging_and_decay,
+    apply_decay_and_warnings,
     compute_sanctuary_stats,
 )
 
@@ -28,16 +28,16 @@ router = APIRouter()
 
 
 async def _process_user_pets(db: AsyncSession, user: User) -> list[UserCreature]:
-    """Apply aging/decay to all of the user's pets, removing the ones that
-    retire or escape. Returns the list of surviving pets. Commits the session
-    (the shared mutation the old flat router performed at the end)."""
+    """Apply time decay to all of the user's pets, removing the ones that
+    escape. Returns the list of surviving pets. Commits the session (the
+    shared mutation the old flat router performed at the end)."""
     result = await db.execute(
         select(UserCreature).where(UserCreature.user_id == user.id)
     )
     creatures = result.scalars().all()
     alive = []
     for uc in creatures:
-        if not await apply_aging_and_decay(db, uc, user):
+        if not await apply_decay_and_warnings(db, uc, user):
             alive.append(uc)
     await db.commit()
     return alive
@@ -75,7 +75,7 @@ async def my_full_state(
 ):
     """Single-call consolidation of all state the pets page needs.
 
-    Returns: creatures catalog, my creatures (with aging/decay applied),
+    Returns: creatures catalog, my creatures (with time decay applied),
     pet items catalog, my inventory, sanctuary stats, and (optionally)
     the creature market. `my_creatures` and `market` are server-side
     paginated (default limit 50) — load additional pages via /creatures/my
@@ -87,7 +87,7 @@ async def my_full_state(
     )
     creatures = creatures_result.scalars().all()
 
-    # My creatures — apply aging + decay exactly like /my endpoint,
+    # My creatures — apply time decay exactly like /my endpoint,
     # then paginate the surviving list.
     alive = await _process_user_pets(db, current_user)
     my_total = len(alive)
@@ -112,7 +112,7 @@ async def my_full_state(
     )
     inventory = inv_result.scalars().all()
 
-    # Sanctuary stats (recompute after potential aging/decay commits above)
+    # Sanctuary stats (recompute after potential decay commits above)
     magic = await get_magic_level(db, current_user)
     stats = compute_sanctuary_stats(current_user, alive, magic)
 

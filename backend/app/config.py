@@ -40,11 +40,9 @@ class Settings(BaseSettings):
     HUNGER_DECAY_PER_HOUR: float = 0.8333
     HAPPINESS_DECAY_PER_HOUR: float = 0.8333
 
-    # Pet lifespan in days. A pet ages from its adoption date; past this it
-    # "se despide" (is retired). A heads-up is sent once near the end.
+    # Pet aging scale in days. A pet ages from its adoption date and moves
+    # through life stages (cria/joven/adulta); pets never die of age.
     PET_LIFESPAN_DAYS: int = 120
-    # Fraction of life after which the farewell heads-up is sent (0-1).
-    PET_FAREWELL_WARN_FRACTION: float = 0.85
 
     # A pet "needs attention" once hunger drops to/below PET_ATTENTION_HUNGER or
     # happiness drops to/below PET_ATTENTION_HAPPINESS. A background sweep checks

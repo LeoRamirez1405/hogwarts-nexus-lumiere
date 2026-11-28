@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...cache import cache_clear_prefix
 from ...database import get_db
 from ...middleware.roles import require_role
 from ...models.product import Product
@@ -23,6 +24,7 @@ async def create_product(
     db.add(product)
     await db.commit()
     await db.refresh(product)
+    cache_clear_prefix("products:")
     return product
 
 
@@ -43,6 +45,7 @@ async def update_product(
 
     await db.commit()
     await db.refresh(product)
+    cache_clear_prefix("products:")
     return product
 
 
@@ -59,3 +62,4 @@ async def delete_product(
 
     await db.delete(product)
     await db.commit()
+    cache_clear_prefix("products:")

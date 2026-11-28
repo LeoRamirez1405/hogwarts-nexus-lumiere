@@ -87,8 +87,6 @@ class N:
     PET_NEEDS_ATTENTION = "pet_needs_attention"
     PET_ESCAPE_WARNING = "pet_escape_warning"
     PET_ESCAPED = "pet_escaped"
-    PET_AGING = "pet_aging"
-    PET_FAREWELL = "pet_farewell"
     PET_SOLD = "pet_sold"
     # Album de figuritas
     PACK_REWARD = "pack_reward"

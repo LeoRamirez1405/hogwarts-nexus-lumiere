@@ -7,7 +7,6 @@ const STAGE_LABELS: Record<string, string> = {
   cria: "Cría",
   joven: "Joven",
   adulta: "Adulta",
-  anciana: "Anciana",
 };
 
 interface MarketCreatureCardProps {

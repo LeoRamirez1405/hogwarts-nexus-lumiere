@@ -257,18 +257,6 @@ const META: Record<string, NotificationMeta> = {
     category: "pets",
     route: () => "/pets",
   },
-  pet_aging: {
-    icon: "hourglass_bottom",
-    chip: "bg-tertiary/10 text-tertiary",
-    category: "pets",
-    route: () => "/pets",
-  },
-  pet_farewell: {
-    icon: "spa",
-    chip: "bg-tertiary/10 text-tertiary",
-    category: "pets",
-    route: () => "/pets",
-  },
   pet_sold: {
     icon: "sell",
     chip: "bg-secondary/10 text-secondary",
@@ -381,8 +369,6 @@ export function pathToClearRef(pathname: string): NotificationReadReference | nu
         "pet_needs_attention",
         "pet_escape_warning",
         "pet_escaped",
-        "pet_aging",
-        "pet_farewell",
         "pet_sold",
       ],
     };

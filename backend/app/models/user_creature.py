@@ -22,8 +22,8 @@ class UserCreature(Base):
     # Timestamp of the last time hunger/happiness were settled against elapsed
     # time. Decay is applied lazily on read/mutation from this marker.
     last_decay_at = Column(DateTime, default=utcnow, nullable=True)
-    # True once the "your pet is very old" heads-up has been sent, so the
-    # farewell warning is only delivered once.
+    # Legacy flag from the removed "pet dies of old age" system. No longer
+    # read or written anywhere; kept so the schema stays stable.
     farewell_warned = Column(Boolean, default=False, nullable=False)
     # True once the "your pet needs attention" heads-up has been sent; reset when
     # the owner feeds/plays so the reminder can fire again on the next lapse.

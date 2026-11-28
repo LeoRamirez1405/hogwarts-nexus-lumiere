@@ -12,7 +12,6 @@ const STAGE_LABELS: Record<string, string> = {
   cria: "Cría",
   joven: "Joven",
   adulta: "Adulta",
-  anciana: "Anciana",
 };
 
 const MOOD_COLORS: Record<string, string> = {
@@ -97,13 +96,6 @@ export const MyPetDetailContent = memo(function MyPetDetailContent({
             </span>
           </div>
         </div>
-
-        {userCreature.stage === "anciana" && (
-          <div className="text-label-sm text-error bg-error/5 rounded-lg px-3 py-1.5 flex items-center gap-1.5">
-            <MaterialIcon name="hourglass_bottom" className="text-[1.1em]" />
-            Ya es muy mayor. Disfruta sus últimos días.
-          </div>
-        )}
 
         <div className="space-y-3 pt-2 border-t border-outline-variant/30">
           <h3 className="font-display text-title-md text-on-surface">Estado</h3>

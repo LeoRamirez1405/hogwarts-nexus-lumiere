@@ -48,17 +48,7 @@ def pet_stage(adopted_at: datetime) -> str:
         return "cria"
     if f < 0.45:
         return "joven"
-    if f < 0.80:
-        return "adulta"
-    return "anciana"
-
-
-def pet_is_expired(adopted_at: datetime) -> bool:
-    return pet_life_fraction(adopted_at) >= 1.0
-
-
-def pet_needs_farewell_warning(adopted_at: datetime) -> bool:
-    return pet_life_fraction(adopted_at) >= settings.PET_FAREWELL_WARN_FRACTION
+    return "adulta"
 
 
 def pet_is_critical(uc) -> bool:
@@ -104,33 +94,17 @@ def _level_from_score(score: float, max_level: int, base: float) -> int:
 
 def sanctuary_score(pets_count: int, levels_sum: int, items_purchased: int, care_actions: int, sanctuary_penalty: int = 0) -> int:
     """Compute raw sanctuary score, then subtract accumulated penalties.
-    
-    Penalties come from neglected pets (death/escape) and reduce effective score.
+
+    Penalties come from neglected pets (escape) and reduce effective score.
     """
     raw = pets_count * 5 + levels_sum + items_purchased + care_actions * 2
     return max(0, raw - sanctuary_penalty)
 
 
-def death_penalty(pet_level: int, pet_rarity: str) -> int:
-    """Penalty when a pet dies of old age.
-    
-    Higher level = more investment lost = bigger penalty.
-    Rarity multiplier: common=1, uncommon=1.5, rare=2, legendary=3, ethereal=4
-    """
-    rarity_mult = {
-        "common": 1.0,
-        "uncommon": 1.5,
-        "rare": 2.0,
-        "legendary": 3.0,
-        "ethereal": 4.0,
-    }.get(pet_rarity.lower(), 1.0)
-    return int(pet_level * 2 * rarity_mult)
-
-
 def escape_penalty(pet_level: int, pet_rarity: str) -> int:
     """Penalty when a pet escapes due to neglect (hunger/happiness at 0).
-    
-    Higher than death penalty because escape is preventable neglect.
+
+    Rarity multiplier: common=1, uncommon=1.5, rare=2, legendary=3, ethereal=4
     """
     rarity_mult = {
         "common": 1.0,
