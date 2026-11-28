@@ -23,6 +23,7 @@ env:
 jobs:
   build-android-apk:
     name: Build Signed Android APK
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
     permissions:
       contents: write  # for pushing version bump commit
@@ -51,6 +52,8 @@ jobs:
 
       - name: Setup Android SDK (accept licenses; SDK is preinstalled on runners)
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Install frontend dependencies
         working-directory: ${{ env.FRONTEND_DIR }}
