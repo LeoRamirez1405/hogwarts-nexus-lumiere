@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...cache import cache_clear_prefix
 from ...database import get_db
 from ...middleware.roles import require_role
 from ...models.feature_flag import FeatureFlag
@@ -30,6 +31,7 @@ async def create_feature_flag(
     db.add(flag)
     await db.commit()
     await db.refresh(flag)
+    cache_clear_prefix("feature-flags:")
     return FeatureFlagResponse.model_validate(flag)
 
 
@@ -48,6 +50,7 @@ async def update_feature_flag(
         setattr(flag, field, value)
     await db.commit()
     await db.refresh(flag)
+    cache_clear_prefix("feature-flags:")
     return FeatureFlagResponse.model_validate(flag)
 
 
@@ -63,3 +66,4 @@ async def delete_feature_flag(
         raise HTTPException(status_code=404, detail="Feature flag not found")
     await db.delete(flag)
     await db.commit()
+    cache_clear_prefix("feature-flags:")

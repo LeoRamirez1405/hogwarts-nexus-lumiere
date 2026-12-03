@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import String, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...cache import cache_clear_prefix
 from ...database import get_db
 from ...middleware.roles import require_role
 from ...models.catalog import Catalog
@@ -41,6 +42,7 @@ async def create_catalog(
     db.add(catalog)
     await db.commit()
     await db.refresh(catalog)
+    cache_clear_prefix("catalogs:")
     return await catalog_response(catalog, db)
 
 
@@ -56,6 +58,7 @@ async def update_catalog(
         setattr(catalog, key, value)
     await db.commit()
     await db.refresh(catalog)
+    cache_clear_prefix("catalogs:")
     return await catalog_response(catalog, db)
 
 
@@ -68,6 +71,7 @@ async def delete_catalog(
     catalog = await get_catalog_or_404(db, catalog_id)
     await db.delete(catalog)
     await db.commit()
+    cache_clear_prefix("catalogs:")
 
 
 @router.get("/{catalog_id}/items", response_model=CatalogItemPage)
@@ -131,6 +135,7 @@ async def create_catalog_item(
     db.add(item)
     await db.commit()
     await db.refresh(item)
+    cache_clear_prefix("catalogs:")
     item.is_favorite = False
     return item
 
@@ -147,6 +152,7 @@ async def update_catalog_item(
         setattr(item, key, value)
     await db.commit()
     await db.refresh(item)
+    cache_clear_prefix("catalogs:")
     item.is_favorite = False
     return item
 
@@ -160,3 +166,4 @@ async def delete_catalog_item(
     item = await get_item_or_404(db, item_id)
     await db.delete(item)
     await db.commit()
+    cache_clear_prefix("catalogs:")

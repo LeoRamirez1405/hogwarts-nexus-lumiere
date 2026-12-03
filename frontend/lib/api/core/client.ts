@@ -82,6 +82,11 @@ export async function request<T>(
   const init: RequestInit = {
     ...options,
     credentials: "include",
+    // API data is user-scoped and mutates constantly. Several list endpoints
+    // send `Cache-Control: private, max-age=...`, so without this the browser
+    // HTTP cache can answer a post-delete refetch with the pre-delete list.
+    // The service worker also skips requests marked no-store.
+    cache: options.cache ?? "no-store",
     headers: {
       "Content-Type": "application/json",
       ...((options.headers as Record<string, string>) || {}),

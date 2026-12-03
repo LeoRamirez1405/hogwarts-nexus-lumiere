@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useMemo } from "react";
 import Image from "next/image";
 import { isStoredUpload } from "@/lib/media";
 import { useParams, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, CatalogItem, CatalogItemInput } from "@/lib/api";
 import { useAuthStore } from "@/lib/authStore";
 import GlassCard from "@/components/ui/GlassCard";
@@ -22,6 +22,7 @@ export default function AdminCatalogItemsPage() {
   const catalogId = params.id;
   const router = useRouter();
   const { user } = useAuthStore();
+  const queryClient = useQueryClient();
 
   const [form, setForm] = useState<{ description: string; image_url: string }>({
     description: "",
@@ -56,6 +57,10 @@ export default function AdminCatalogItemsPage() {
       create: "Elemento creado",
       update: "Elemento actualizado",
       delete: "Elemento eliminado",
+    },
+    onDeleted: () => {
+      // The header shows catalog.item_count; keep it in sync after a delete.
+      queryClient.invalidateQueries({ queryKey: ["catalog", catalogId] });
     },
   });
 

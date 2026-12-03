@@ -66,6 +66,7 @@ async def update_announcement(
 
     await db.commit()
     await db.refresh(announcement)
+    cache_clear_prefix("announcements:")
     return announcement
 
 

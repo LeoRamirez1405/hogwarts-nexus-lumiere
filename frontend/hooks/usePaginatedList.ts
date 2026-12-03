@@ -1,6 +1,11 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useCallback } from "react";
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query";
 
 export interface Page<T> {
   items: T[];
@@ -40,12 +45,19 @@ export interface UsePaginatedListResult<T> {
   totalCount: number;
   loadMore: () => Promise<void>;
   refresh: () => Promise<void>;
+  /**
+   * Remove matching items from the local infinite-query cache immediately.
+   * Use it after a successful delete so the row disappears before the
+   * server refetch completes (and even if the refetch fails).
+   */
+  removeItem: (predicate: (item: T) => boolean) => void;
 }
 
 export function usePaginatedList<T>(
   options: UsePaginatedListOptions<T>,
 ): UsePaginatedListResult<T> {
   const { fetcher, pageSize, enabled = true, queryKey, resetKey } = options;
+  const queryClient = useQueryClient();
 
   const {
     data,
@@ -77,6 +89,43 @@ export function usePaginatedList<T>(
     await refetch();
   };
 
+  const removeItem = useCallback(
+    (predicate: (item: T) => boolean) => {
+      queryClient.setQueryData<InfiniteData<Page<T>>>(
+        [...queryKey, resetKey],
+        (old) => {
+          if (!old) return old;
+
+          let removed = false;
+          const pages = old.pages.map((page) => {
+            const items = page.items.filter((item) => {
+              if (!predicate(item)) return true;
+              removed = true;
+              return false;
+            });
+
+            if (items.length === page.items.length) return page;
+
+            return { ...page, items };
+          });
+
+          if (!removed) return old;
+
+          // `total` is the size of the whole result set on every page, so
+          // decrement it on all pages (the deleted item may not be on page 0).
+          return {
+            ...old,
+            pages: pages.map((page) => ({
+              ...page,
+              total: Math.max(0, page.total - 1),
+            })),
+          };
+        },
+      );
+    },
+    [queryClient, queryKey, resetKey],
+  );
+
   return {
     items,
     hasMore: hasNextPage ?? false,
@@ -91,5 +140,6 @@ export function usePaginatedList<T>(
     totalCount: data?.pages?.[0]?.total ?? 0,
     loadMore,
     refresh,
+    removeItem,
   };
 }

@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import { usePaginatedList } from "@/hooks/usePaginatedList";
 import { useDebounce } from "@/hooks/useDebounce";
 import { toastError, toastSuccess } from "@/lib/toastStore";
+import { isApiError } from "@/lib/api";
 import { confirmDialog } from "@/components/ui/ConfirmDialog";
 
 export interface AdminCrudConfig<T, TCreate, TUpdate> {
@@ -37,6 +38,8 @@ export interface AdminCrudConfig<T, TCreate, TUpdate> {
   filterFn?: (item: T, search: string) => boolean;
   /** Default create form state */
   defaultCreateForm?: TCreate;
+  /** Called after a successful delete (e.g. to invalidate related queries) */
+  onDeleted?: (id: string) => void;
 }
 
 export interface AdminCrudState<T, TCreate> {
@@ -97,6 +100,7 @@ export function useAdminCrud<T, TCreate, TUpdate>(config: AdminCrudConfig<T, TCr
     messages = {},
     filterFn,
     defaultCreateForm,
+    onDeleted,
   } = config;
 
   const [search, setSearch] = useState("");
@@ -116,6 +120,7 @@ export function useAdminCrud<T, TCreate, TUpdate>(config: AdminCrudConfig<T, TCr
     totalCount,
     loadMore,
     refresh,
+    removeItem,
     error,
   } = usePaginatedList({
     fetcher,
@@ -174,15 +179,33 @@ export function useAdminCrud<T, TCreate, TUpdate>(config: AdminCrudConfig<T, TCr
         onConfirm: async () => {
           try {
             await deleteFn(id);
-            toastSuccess(messages.delete ?? "Eliminado exitosamente");
-            await refresh();
           } catch (e) {
-            toastError("No se pudo eliminar", e);
+            // 404 = already deleted (e.g. from another tab). Treat it as a
+            // success and clear it from the local list instead of showing a
+            // misleading "could not delete" error.
+            if (!isApiError(e) || e.status !== 404) {
+              toastError("No se pudo eliminar", e);
+              return;
+            }
+          }
+
+          // Remove the row from the cached list immediately: the server
+          // refetch below can take a while (cold backend, several loaded
+          // pages) and must never make a successfully deleted item linger.
+          removeItem((candidate) => getId(candidate) === id);
+          toastSuccess(messages.delete ?? "Eliminado exitosamente");
+          onDeleted?.(id);
+
+          try {
+            await refresh();
+          } catch {
+            // The delete already succeeded; a failed refetch must not be
+            // reported as a delete failure.
           }
         },
       });
     },
-    [allItems, getDisplayName, getId, deleteFn, messages.delete, refresh]
+    [allItems, getDisplayName, getId, deleteFn, messages.delete, removeItem, onDeleted, refresh]
   );
 
   return {

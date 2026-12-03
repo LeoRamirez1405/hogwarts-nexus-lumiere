@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...cache import cache_clear_prefix
 from ...database import get_db
 from ...middleware.roles import require_role
 from ...models.creature import Creature
@@ -61,6 +62,7 @@ async def create_creature(
     db.add(creature)
     await db.commit()
     await db.refresh(creature)
+    cache_clear_prefix("creatures:")
     return creature
 
 
@@ -79,6 +81,7 @@ async def update_creature(
         setattr(creature, key, value)
     await db.commit()
     await db.refresh(creature)
+    cache_clear_prefix("creatures:")
     return creature
 
 
@@ -96,3 +99,4 @@ async def delete_creature(
     await db.execute(delete(UserCreature).where(UserCreature.creature_id == creature_id))
     await db.delete(creature)
     await db.commit()
+    cache_clear_prefix("creatures:")

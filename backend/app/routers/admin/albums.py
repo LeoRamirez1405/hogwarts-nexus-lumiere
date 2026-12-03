@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...cache import cache_clear_prefix
 from ...database import get_db
 from ...middleware.roles import require_role
 from ...models.album import Album, AlbumCard, AlbumStatus
@@ -79,6 +80,7 @@ async def create_album(
     await db.flush()
     await _replace_cards(db, album.id, data.cards)
     await db.commit()
+    cache_clear_prefix("albums:")
     return await _detail(db, album.id)
 
 
@@ -95,6 +97,7 @@ async def update_album(
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(album, field, value)
     await db.commit()
+    cache_clear_prefix("albums:")
     return await _detail(db, album_id)
 
 
@@ -130,6 +133,7 @@ async def upsert_cards(
                 )
             )
     await db.commit()
+    cache_clear_prefix("albums:")
     return await _detail(db, album_id)
 
 
@@ -145,6 +149,7 @@ async def delete_album(
     await db.execute(delete(AlbumCard).where(AlbumCard.album_id == album_id))
     await db.delete(album)
     await db.commit()
+    cache_clear_prefix("albums:")
 
 
 async def _replace_cards(db: AsyncSession, album_id: str, cards: list[AlbumCardCreate]) -> None:

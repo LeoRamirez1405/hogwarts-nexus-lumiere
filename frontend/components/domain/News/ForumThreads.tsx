@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/ui";
 import { GlassCard, Badge, Button, ListFooter, Modal } from "@/components/ui";
 import { usePaginatedList } from "@/hooks/usePaginatedList";
-import { api, ForumThread as Thread } from "@/lib/api";
+import { api, ForumThread as Thread, isApiError } from "@/lib/api";
 import { toastError, toastSuccess } from "@/lib/toastStore";
 
 interface ForumThreadsProps {
@@ -37,6 +37,7 @@ export const ForumThreads = forwardRef<ForumThreadsHandle, ForumThreadsProps>(fu
     totalCount,
     loadMore,
     refresh,
+    removeItem,
   } = usePaginatedList({
     fetcher: (p) => api.getThreads(p),
     pageSize: 8,
@@ -63,12 +64,21 @@ export const ForumThreads = forwardRef<ForumThreadsHandle, ForumThreadsProps>(fu
   const handleDelete = async (threadId: string) => {
     try {
       await api.deleteThread(threadId);
-      onDeleteThread?.(threadId);
-      refresh();
-      toastSuccess("Debate eliminado");
     } catch (e) {
-      toastError("No se pudo eliminar el debate", e);
+      // 404 = already deleted (e.g. from another tab). Treat it as success
+      // and clear it from the local list instead of showing an error.
+      if (!isApiError(e) || e.status !== 404) {
+        toastError("No se pudo eliminar el debate", e);
+        setDeleteConfirmId(null);
+        return;
+      }
     }
+
+    onDeleteThread?.(threadId);
+    // Drop it from the cached list right away; refresh() only reconciles.
+    removeItem((thread) => thread.id === threadId);
+    void refresh();
+    toastSuccess("Debate eliminado");
     setDeleteConfirmId(null);
   };
 

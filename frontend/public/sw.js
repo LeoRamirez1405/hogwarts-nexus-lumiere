@@ -48,12 +48,13 @@ messaging.onBackgroundMessage((payload) => {
   self.registration.showNotification(notificationTitle, notificationOptions);
 });
 
-// Bumped to v4 (cache v7): API GETs move from networkFirst to
-// stale-while-revalidate so views paint instantly from the local cache while
-// fresh data is fetched in the background — the backend (Render free) sleeps
-// after 15 min idle, so a cold-start round trip would otherwise block every
-// first paint. Auth endpoints stay on the network (never cached).
-const CACHE_NAME = 'nexus-lumiere-v7';
+// Bumped to v8: API GETs are no longer cached by the service worker at all
+// (see the early return in the fetch handler). They are user-scoped and mutate
+// constantly, so stale-while-revalidate served the pre-delete list right after
+// a successful DELETE, making deleted rows linger until a later refetch. The
+// browser HTTP cache is bypassed by the API client (`cache: "no-store"`).
+// Static assets keep their strategies.
+const CACHE_NAME = 'nexus-lumiere-v8';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/offline.html',
@@ -66,8 +67,8 @@ const CACHE_STRATEGIES = {
   // Cache first, fallback to network (for static assets)
   cacheFirst: ['/icons/', '/fallbacks/'],
   // Stale while revalidate: serve cached instantly, refresh in background
-  // (for API GETs and pages)
-  staleWhileRevalidate: ['/api/', '/'],
+  // (for pages/static files; API requests are handled separately below).
+  staleWhileRevalidate: ['/'],
 };
 
 self.addEventListener('install', (event) => {
@@ -87,7 +88,7 @@ self.addEventListener('activate', (event) => {
           .filter((name) => name !== CACHE_NAME)
           .map((name) => caches.delete(name))
       );
-    }).then(() => sweepApiCache())
+    })
   );
   // IMPORTANT: do NOT call clients.claim() here. Claiming takes control of
   // already-open pages mid-load, which fires `controllerchange` in the page.
@@ -96,37 +97,6 @@ self.addEventListener('activate', (event) => {
   // subsequent HTML navigation. Without claim, the SW only controls pages
   // loaded AFTER activation: no mid-session control switch, no race.
 });
-
-// Bound the API cache: stale-while-revalidate accumulates per-user responses
-// (chats, catalogs, feeds), so drop entries older than 7 days to keep the
-// origin quota from filling up.
-async function sweepApiCache() {
-  try {
-    const cache = await caches.open(CACHE_NAME);
-    const keys = await cache.keys();
-    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const stale = [];
-    for (const req of keys) {
-      if (!req.url.includes('/api/')) {
-        continue;
-      }
-      // Drop stale entries AND any prekey responses cached by an older SW
-      // version (they are one-time use and must never be served).
-      if (req.url.includes('/prekeys')) {
-        stale.push(req);
-        continue;
-      }
-      const res = await cache.match(req);
-      const date = res ? new Date(res.headers.get('date') || 0).getTime() : 0;
-      if (!date || date < cutoff) {
-        stale.push(req);
-      }
-    }
-    await Promise.all(stale.map((req) => cache.delete(req)));
-  } catch {
-    // Sweep is best-effort; never fail activation because of it.
-  }
-}
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
@@ -141,17 +111,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // NEVER cache auth endpoints. Login/refresh are POSTs (skipped above), but
-  // a cached GET here could pin the UI to a stale auth state (e.g. a 401 body
-  // cached while the session was being refreshed).
-  if (url.pathname.startsWith('/api/auth/')) {
-    return;
-  }
-
-  // NEVER cache E2E prekeys: they are one-time use and get consumed server-
-  // side. Serving a stale batch from cache would fail session initiation for
-  // the next message. Identity/signed-prekey (long-lived) may stay cached.
-  if (url.pathname.includes('/prekeys')) {
+  // NEVER cache API responses. They are user-scoped and change on every
+  // mutation: after a DELETE, a stale-while-revalidate hit returned the
+  // pre-delete list to the page while the fresh response was only written to
+  // the cache in the background. The page then showed deleted rows until a
+  // later refetch. Let React Query (memory + persisted cache) own API data.
+  // This also covers auth endpoints and E2E prekeys: prekeys are one-time use,
+  // and a cached auth response could pin the UI to a stale auth state.
+  if (url.pathname.startsWith('/api/')) {
     return;
   }
 
